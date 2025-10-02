@@ -1,38 +1,8 @@
 {
-  "routers": {
-    "ips": [
-#      "ip routers",
-#      "ip routers"
-    ],
-    "ports": [
-      8080,
-      8022,
-      80,
-      22
-    ]
-  },
-  "scanning": {
-    "default_timeout": 5,
-    "max_concurrent_scans": 3,
-    "results_ttl": 360000,
-    "default_ports": [
-      80,
-      22,
-      443
-    ],
-    "miner_ports": [
-      4028,
-      3333
-    ],
-    "router_ports": [
-      8080,
-      80,
-      22
-    ]
-  },
   "monitoring": {
+    "enabled": true,
+    "interval": 15,
     "auto_start": true,
-    "interval": 120,
     "notify_on_change": true,
     "notify_on_start": true
   },
@@ -40,46 +10,45 @@
     "enabled": true,
     "quiet_hours": {
       "enabled": false,
-      "start": "22:00",
-      "end": "08:00"
-    },
-    "level": "INFO"
+      "start": "23:00",
+      "end": "07:00"
+    }
   },
-  "interface": {
-    "language": "en",
-    "progress": true,
-    "time": true,
-    "compact": false
+  "scanning": {
+    "default_ports": [
+      80,
+      443,
+      22,
+      21,
+      23,
+      53,
+      8080
+    ],
+    "default_timeout": 5,
+    "max_concurrent_scans": 3,
+    "results_ttl": 3600
+  },
+  "routers": {
+    "ips": [
+    ],
+    "ports": [
+      80,
+      443,
+      22,
+      8022,
+      8080
+    ]
   },
   "security": {
-    "users": [],
-    "admin_only": false,
-    "log_level": "INFO",
-    "token": "",
-    "access_control_enabled": true,
-    "operators": [
-#chat id operators      
-    ]
-  },
-  "backup": {
-    "auto": true,
-    "interval": 24,
-    "max_count": 10
-  },
-  "snmp_routers": {
-    "community": "public"
-  },
-  "asic_miners": {
-    "ips": [
-      
-    ]
+    "operators": []
   },
   "user_languages": {
-
   },
   "miners": {
     "ips": [
-     
     ]
+  },
+  "snmp_routers": {
+    "community": "public"
   }
 }
