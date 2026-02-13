@@ -173,14 +173,30 @@ class SettingsManager:
             return isinstance(value, int) and 10 <= value <= 3600
         elif path == 'scanning.default_timeout':
             return isinstance(value, int) and 1 <= value <= 60
+        elif path == 'scanning.default_ports':
+            if not isinstance(value, list) or not value:
+                return False
+            try:
+                ports = [int(item) for item in value]
+            except (TypeError, ValueError):
+                return False
+            return all(1 <= port <= 65535 for port in ports)
         elif path == 'scanning.max_concurrent_scans':
             return isinstance(value, int) and 1 <= value <= 10
         elif path == 'scanning.results_ttl':
             return isinstance(value, int) and 60 <= value <= 86400
         elif path.endswith('.enabled'):
             return isinstance(value, bool)
-        elif path.endswith('.ips') or path.endswith('.ports'):
-            return isinstance(value, list) and all(isinstance(item, (int, str)) for item in value)
+        elif path.endswith('.ips'):
+            return isinstance(value, list) and len(value) > 0 and all(isinstance(item, (int, str)) and str(item).strip() for item in value)
+        elif path.endswith('.ports'):
+            if not isinstance(value, list) or not value:
+                return False
+            try:
+                ports = [int(item) for item in value]
+            except (TypeError, ValueError):
+                return False
+            return all(1 <= port <= 65535 for port in ports)
         
         return True  # Для неизвестных путей пропускаем валидацию
         
