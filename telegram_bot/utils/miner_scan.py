@@ -1,5 +1,4 @@
 import asyncio
-import socket
 import json
 import logging
 from typing import List, Dict, Optional
@@ -10,23 +9,6 @@ from telegram_bot.utils.settings_manager import SettingsManager
 MINER_PORT = 4028
 settings_manager = SettingsManager(base_dir=os.path.abspath(os.path.join(os.path.dirname(__file__), '../../data')))
 # Используйте settings_manager.get_setting('...') для получения нужных параметров.
-
-async def check_port(ip: str, port: int, timeout: float = 2.0) -> bool:
-    loop = asyncio.get_event_loop()
-    try:
-        return await loop.run_in_executor(
-            None,
-            lambda: _check_port_sync(ip, port, timeout)
-        )
-    except Exception:
-        return False
-
-def _check_port_sync(ip: str, port: int, timeout: float) -> bool:
-    try:
-        with socket.create_connection((ip, port), timeout=timeout):
-            return True
-    except Exception:
-        return False
 
 async def get_miner_info(ip: str, port: int = MINER_PORT, timeout: float = 3.0) -> Optional[Dict]:
     # Пробуем получить информацию через API майнера (Antminer, Avalon, Whatsminer)

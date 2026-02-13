@@ -1,11 +1,11 @@
 import asyncio
-import socket
 import ipaddress
 from typing import List, Dict, Optional
 import logging
 from .miner_scan import get_miner_info
 import time
 from telegram_bot.utils.settings_manager import SettingsManager
+from telegram_bot.utils.socket_utils import is_port_open
 import os
 
 settings_manager = SettingsManager(base_dir=os.path.abspath(os.path.join(os.path.dirname(__file__), '../../data')))
@@ -27,30 +27,13 @@ for dtype, ports in DEVICE_PORTS.items():
 
 COMMON_PORTS = list(set([p for ports in DEVICE_PORTS.values() for p in ports]))
 
-async def check_port(ip: str, port: int, timeout: float = 1.5) -> bool:
-    loop = asyncio.get_event_loop()
-    try:
-        return await loop.run_in_executor(
-            None,
-            lambda: _check_port_sync(ip, port, timeout)
-        )
-    except Exception:
-        return False
-
-def _check_port_sync(ip: str, port: int, timeout: float) -> bool:
-    try:
-        with socket.create_connection((ip, port), timeout=timeout):
-            return True
-    except Exception:
-        return False
-
 async def scan_device(ip: str) -> Optional[Dict]:
     open_ports = []
     is_miner = False
     hashrate = None
     uptime = None
     for port in COMMON_PORTS:
-        if await check_port(ip, port):
+        if await is_port_open(ip, port):
             open_ports.append(port)
             if port == 4028:
                 is_miner = True

@@ -5,6 +5,7 @@
 import json
 import os
 import logging
+import copy
 from typing import Dict, Any, Optional, List, Union
 from datetime import datetime
 import shutil
@@ -78,15 +79,16 @@ class SettingsManager:
             except Exception as e:
                 logging.error(f"[SETTINGS] Ошибка загрузки settings.json: {e}")
                 logging.warning("[SETTINGS] Используются настройки по умолчанию")
-                return self.DEFAULT_SETTINGS.copy()
+                return copy.deepcopy(self.DEFAULT_SETTINGS)
         else:
             logging.warning("[SETTINGS] settings.json не найден, инициализация настройками по умолчанию")
-            self._save_settings(self.DEFAULT_SETTINGS.copy())
-            return self.DEFAULT_SETTINGS.copy()
+            defaults = copy.deepcopy(self.DEFAULT_SETTINGS)
+            self._save_settings(defaults)
+            return defaults
     
     def _merge_with_defaults(self, loaded_settings: Dict[str, Any]) -> Dict[str, Any]:
         """Объединяет загруженные настройки с настройками по умолчанию"""
-        result = self.DEFAULT_SETTINGS.copy()
+        result = copy.deepcopy(self.DEFAULT_SETTINGS)
         
         def merge_dicts(default, custom):
             for key, value in custom.items():
@@ -280,7 +282,7 @@ class SettingsManager:
     def reset_to_defaults(self) -> bool:
         """Сбрасывает настройки к значениям по умолчанию"""
         try:
-            self.settings = self.DEFAULT_SETTINGS.copy()
+            self.settings = copy.deepcopy(self.DEFAULT_SETTINGS)
             self._save_settings(self.settings)
             logging.info("[SETTINGS] Настройки сброшены к значениям по умолчанию")
             return True

@@ -38,6 +38,7 @@ import glob
 logging.basicConfig(level=logging.INFO)
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '../data'))
+SCAN_RESULTS_DIR = os.path.abspath(os.path.join(BASE_DIR, 'scan_results'))
 settings_manager = SettingsManager(base_dir=BASE_DIR)
 
 def load_secrets():
@@ -80,6 +81,20 @@ def cleanup_old_results():
     """Очищает старые результаты сканирования"""
     scan_manager.cleanup_results()
     logging.info(f"[CLEANUP] Удалено устаревших результатов сканирования")
+
+
+def resolve_scan_result_path(file_ref: str):
+    safe_name = os.path.basename(file_ref or "")
+    if not safe_name:
+        return None
+
+    candidate = os.path.abspath(os.path.join(SCAN_RESULTS_DIR, safe_name))
+    try:
+        if os.path.commonpath([candidate, SCAN_RESULTS_DIR]) != SCAN_RESULTS_DIR:
+            return None
+    except ValueError:
+        return None
+    return candidate
 
 class ScanDevicesState(StatesGroup):
     waiting_for_network = State()
@@ -630,7 +645,7 @@ async def process_csv_file(message: Message):
         else:
             text = "Результаты сканирования:\n"
             for m in miners:
-                text += f"{m['ip']}: status={m['status']}, hashrate={m['hashrate']}, uptime={m['uptime']}\n"
+                text += f"{m['ip']}: status={m.get('status', 'online')}, hashrate={m.get('hashrate')}, uptime={m.get('uptime')}\n"
             await message.answer(text, reply_markup=main_menu_keyboard(lang=get_lang(message)))
     except Exception as e:
         statistics_manager.record_error('file_processing', str(e))
@@ -1607,8 +1622,7 @@ async def resend_scan_result_file(message: Message):
     # Резервный поиск, если не удалось найти файл
     if not file_path and scan_type == 'miners':
         import glob
-        scan_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../data/scan_results'))
-        files = glob.glob(os.path.join(scan_dir, 'miners_*.csv'))
+        files = glob.glob(os.path.join(SCAN_RESULTS_DIR, 'miners_*.csv'))
         if files:
             file_path = max(files, key=os.path.getctime)
             await message.answer(translate(lang, 'scan_file_not_found_try_last'), reply_markup=main_menu_keyboard(lang=lang))
@@ -1619,7 +1633,6 @@ async def resend_scan_result_file(message: Message):
 
 @dp.message_handler(lambda m: m.reply_to_message and hasattr(m.reply_to_message, 'document') and m.reply_to_message.document)
 async def send_ip_list_from_scan_file(message: Message):
-    await message.answer('DEBUG: обработчик файла вызван')
     file = message.reply_to_message.document
     file_name = file.file_name
     try:
@@ -1650,18 +1663,6 @@ async def send_ip_list_from_scan_file(message: Message):
             await message.answer('IP-адреса не найдены в файле.', reply_markup=main_menu_keyboard(lang=get_lang(message)))
     except Exception as e:
         await message.answer(f'Ошибка при обработке файла: {e}', reply_markup=main_menu_keyboard(lang=get_lang(message)))
-
-@dp.message_handler(lambda m: m.reply_to_message is not None)
-async def debug_reply(message: Message):
-    info = []
-    info.append(f"DEBUG: reply handler called")
-    if hasattr(message.reply_to_message, 'document'):
-        info.append(f"has document: {bool(message.reply_to_message.document)}")
-        if message.reply_to_message.document:
-            info.append(f"file_name: {message.reply_to_message.document.file_name}")
-    else:
-        info.append("no document attr")
-    await message.answer(' | '.join(info))
 
 @dp.message_handler(commands=['get_ips'])
 async def get_ips_from_scan_file(message: Message):
@@ -1702,8 +1703,8 @@ async def get_ips_from_scan_file(message: Message):
 @dp.callback_query_handler(lambda c: c.data and c.data.startswith('get_ips:'))
 async def handle_get_ips_callback(call: CallbackQuery):
     file_name = call.data.split(':', 1)[1]
-    file_path = os.path.join('telegram_bot/data/scan_results', file_name)
-    if not os.path.exists(file_path):
+    file_path = resolve_scan_result_path(file_name)
+    if not file_path or not os.path.exists(file_path):
         await call.message.answer('Файл не найден.', reply_markup=main_menu_keyboard(lang=get_lang(call.message)))
         return
     ips = set()
@@ -1738,9 +1739,8 @@ async def handle_get_ips_callback(call: CallbackQuery):
 
 @dp.message_handler(commands=['scanfiles'])
 async def handle_scanfiles(message: Message):
-    scan_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../data/scan_results'))
     try:
-        files = os.listdir(scan_dir)
+        files = os.listdir(SCAN_RESULTS_DIR)
         if not files:
             await message.answer(translate(get_lang(message), 'no_scan_files'))
             return
@@ -1754,9 +1754,8 @@ async def handle_scanfiles(message: Message):
 @dp.callback_query_handler(lambda c: c.data and c.data.startswith('scanips:'))
 async def handle_scanips_callback(call: CallbackQuery):
     filename = call.data.split(':', 1)[1]
-    scan_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../data/scan_results'))
-    file_path = os.path.join(scan_dir, filename)
-    if not os.path.exists(file_path):
+    file_path = resolve_scan_result_path(filename)
+    if not file_path or not os.path.exists(file_path):
         await call.message.answer(translate(get_lang(call.message), 'scan_file_not_found'))
         await call.answer()
         return
@@ -1874,8 +1873,9 @@ async def process_asic_ips_input(message: Message, state: FSMContext):
 @dp.callback_query_handler(lambda c: c.data and c.data.startswith('get_ips_file:'))
 async def handle_get_ips_file_callback(call: CallbackQuery):
     lang = get_lang(call.message)
-    file_path = call.data.split(':', 1)[1]
-    if not os.path.exists(file_path):
+    file_ref = call.data.split(':', 1)[1]
+    file_path = resolve_scan_result_path(file_ref)
+    if not file_path or not os.path.exists(file_path):
         await call.message.answer(translate(lang, 'file_not_found'))
         await call.answer()
         return

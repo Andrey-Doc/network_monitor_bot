@@ -4,16 +4,13 @@ services:
     container_name: telegram-network-bot
     restart: unless-stopped
     volumes:
-      # Монтируем внешние файлы конфигурации
       - ./external_data/settings.json:/app/telegram_bot/data/settings.json
       - ./external_data/secrets.json:/app/telegram_bot/data/secrets.json
-      # Монтируем директории для данных
       - ./external_data/scan_results:/app/data/scan_results
-      # Монтируем файл логов
       - ./external_data/bot.log:/app/bot.log
     environment:
       - PYTHONPATH=/app
-      - CREATE_MISSING_CONFIGS=true  # Добавляем флаг для создания отсутствующих файлов
+      - CREATE_MISSING_CONFIGS=true
     networks:
       - bot-network
 

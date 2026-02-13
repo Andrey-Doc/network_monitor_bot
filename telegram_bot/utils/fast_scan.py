@@ -1,8 +1,8 @@
 import asyncio
 import ipaddress
-import socket
 from typing import List, Dict, Optional
 from telegram_bot.utils.settings_manager import SettingsManager
+from telegram_bot.utils.socket_utils import is_port_open
 import os
 
 settings_manager = SettingsManager(base_dir=os.path.abspath(os.path.join(os.path.dirname(__file__), '../../data')))
@@ -23,28 +23,11 @@ PORT_TO_TYPE = {
     5555: 'phone',
 }
 
-async def check_port(ip: str, port: int, timeout: float = 0.5) -> bool:
-    loop = asyncio.get_event_loop()
-    try:
-        return await loop.run_in_executor(
-            None,
-            lambda: _check_port_sync(ip, port, timeout)
-        )
-    except Exception:
-        return False
-
-def _check_port_sync(ip: str, port: int, timeout: float) -> bool:
-    try:
-        with socket.create_connection((ip, port), timeout=timeout):
-            return True
-    except Exception:
-        return False
-
 async def fast_scan_device(ip: str) -> Optional[Dict]:
     open_ports = []
     types = set()
     for port in FAST_PORTS:
-        if await check_port(ip, port):
+        if await is_port_open(ip, port, timeout=0.5):
             open_ports.append(port)
             t = PORT_TO_TYPE.get(port)
             if t:
